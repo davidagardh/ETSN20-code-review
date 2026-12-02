@@ -2,13 +2,10 @@ package search;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Search the lines of a file for a pattern.
@@ -16,11 +13,10 @@ import java.util.List;
  * <p>Usage:
  *
  * <pre>
- *   search [search] [OPTIONS] &lt;pattern&gt; &lt;file&gt;
+ *   search [OPTIONS] &lt;pattern&gt; &lt;file&gt;
  * </pre>
  *
- * <p>The leading {@code search} word may be omitted. Supported options are
- * modeled on Linux grep:
+ * <p>Supported options are modeled on Linux grep:
  *
  * <pre>
  *   -i, --ignore-case   ignore case distinctions in the pattern
@@ -32,9 +28,8 @@ import java.util.List;
  * </pre>
  *
  * <p>Short options may be combined, e.g. {@code -in}. Matching is a plain
- * substring test by default, like grep. With no arguments the program reads
- * {@code search ...} commands from standard input ({@code quit} or
- * {@code exit} to stop).
+ * substring test by default, like grep. Exactly two arguments are required
+ * after the options: the pattern and the file.
  */
 public final class Search {
 
@@ -42,7 +37,7 @@ public final class Search {
     private static final int ERROR = 2;
 
     private static final String USAGE =
-            "Usage: search [search] [OPTIONS] <pattern> <file>\n"
+            "Usage: search [OPTIONS] <pattern> <file>\n"
             + "Options:\n"
             + "  -i, --ignore-case   ignore case distinctions in the pattern\n"
             + "  -w, --word-match    match only whole words\n"
@@ -56,10 +51,6 @@ public final class Search {
     }
 
     public static void main(String[] args) {
-        if (args.length == 0) {
-            runShell();
-            return;
-        }
         int status = execute(args);
         if (status != SUCCESS) {
             System.exit(status);
@@ -68,7 +59,7 @@ public final class Search {
 
     /** Runs a single search command and returns the process exit code. */
     private static int execute(String[] args) {
-        int index = args.length > 0 && args[0].equals("search") ? 1 : 0;
+        int index = 0;
         Options options = new Options();
         boolean optionsEnded = false;
 
@@ -219,63 +210,6 @@ public final class Search {
     /** Word characters, as used by whole-word matching: letters, digits, _. */
     private static boolean isWordChar(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
-    }
-
-    /** Reads {@code search <pattern> <file>} commands from standard input. */
-    private static void runShell() {
-        boolean interactive = System.console() != null;
-        try (BufferedReader in = new BufferedReader(
-                new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
-            while (true) {
-                if (interactive) {
-                    System.out.print("> ");
-                    System.out.flush();
-                }
-                String line = in.readLine();
-                if (line == null) {
-                    break;
-                }
-                List<String> tokens = tokenize(line);
-                if (tokens.isEmpty()) {
-                    continue;
-                }
-                String command = tokens.get(0);
-                if (command.equals("quit") || command.equals("exit")) {
-                    break;
-                }
-                if (!command.equals("search")) {
-                    System.err.println(USAGE);
-                    continue;
-                }
-                execute(tokens.toArray(new String[0]));
-            }
-        } catch (IOException e) {
-            System.err.println("search: cannot read command: " + e.getMessage());
-        }
-    }
-
-    /** Splits a command line on whitespace, keeping "quoted parts" together. */
-    private static List<String> tokenize(String line) {
-        List<String> tokens = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '"') {
-                quoted = !quoted;
-            } else if (!quoted && Character.isWhitespace(c)) {
-                if (current.length() > 0) {
-                    tokens.add(current.toString());
-                    current.setLength(0);
-                }
-            } else {
-                current.append(c);
-            }
-        }
-        if (current.length() > 0) {
-            tokens.add(current.toString());
-        }
-        return tokens;
     }
 
     /** Command-line switches. */
